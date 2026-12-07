@@ -107,7 +107,7 @@ footer{text-align:center;padding:35px;color:#9384b1;font-size:12px}
 </footer>
 
 <script>
-let balance=10000;
+let balance=Number(localStorage.getItem("blomdalenBalance")) || 10000;
 let selected="Plinko";
 let bonusUsed=false;
 const $=id=>document.getElementById(id);
