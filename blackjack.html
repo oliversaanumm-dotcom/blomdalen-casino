@@ -1,1 +1,177 @@
 
+<!DOCTYPE html>
+<html lang="no">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Blomdalen Casino | Blackjack</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#090817;color:white;font-family:Arial,sans-serif}
+header{background:#15102d;padding:18px 5%;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;border-bottom:1px solid #49336c}
+.logo{font-size:22px;font-weight:900;color:#c29aff}
+.logo span{color:#55c9ff}
+.balance{background:#261746;padding:12px 16px;border-radius:10px;color:#d6baff;font-weight:bold}
+main{max-width:1100px;margin:auto;padding:25px 16px}
+button{background:linear-gradient(100deg,#873bff,#386bff);border:0;border-radius:10px;color:white;padding:13px 20px;font-weight:bold;cursor:pointer;margin:4px}
+button:disabled{opacity:.4;cursor:not-allowed}
+.back{background:#30234b;text-decoration:none;color:white;padding:12px 16px;border-radius:10px}
+h1{color:#d4aaff}
+.table{margin-top:25px;background:radial-gradient(ellipse,#17664f,#064331 70%,#052b25);border:8px solid #57347a;border-radius:35px;padding:30px 15px;min-height:410px;box-shadow:0 0 30px #8b40ff33;text-align:center}
+.hand{min-height:130px;display:flex;justify-content:center;align-items:center;gap:9px;flex-wrap:wrap}
+.card{width:76px;height:108px;background:#fff;color:#171326;border-radius:9px;display:flex;flex-direction:column;justify-content:space-between;padding:8px;font-size:23px;font-weight:bold;box-shadow:0 5px 12px #0008;animation:deal .35s ease-out}
+.card.red{color:#e22c57}
+.card.backcard{background:linear-gradient(135deg,#4d20a2,#172b78);color:white;border:3px solid white;justify-content:center;font-size:30px}
+@keyframes deal{from{transform:translateY(-35px) rotate(-8deg);opacity:0}to{transform:translateY(0) rotate(0);opacity:1}}
+.handlabel{color:#d9ffe9;font-size:18px;font-weight:bold;margin:12px}
+.score{color:#b9ffe0;font-weight:bold;margin:8px}
+.controls{background:#17132d;border:1px solid #42306b;border-radius:16px;padding:20px;margin-top:20px;text-align:center}
+input{background:#0d0b1c;border:1px solid #57427b;color:white;padding:13px;border-radius:9px;width:140px}
+#message{padding:18px;background:#261746;border-radius:12px;margin-top:15px;color:#e1caff;font-weight:bold}
+.small{color:#b8a9d8;font-size:13px}
+</style>
+</head>
+<body>
+<header>
+ <div class="logo">BLOMDALEN <span>CASINO</span></div>
+ <div class="balance">✦ <span id="balance">10 000</span> chips</div>
+ <a class="back" href="index.html">← Forsiden</a>
+</header>
+<main>
+ <h1>🃏 Blackjack</h1>
+ <p class="small">Slå dealeren uten å gå over 21!</p>
+
+ <section class="table">
+  <div class="handlabel">DEALER</div>
+  <div class="hand" id="dealerCards"></div>
+  <div class="score" id="dealerScore"></div>
+  <hr style="border-color:#ffffff44;margin:20px">
+  <div class="handlabel">DIN HÅND</div>
+  <div class="hand" id="playerCards"></div>
+  <div class="score" id="playerScore"></div>
+ </section>
+
+ <section class="controls">
+  <p>Innsats i virtuelle chips</p>
+  <input id="bet" type="number" min="1" value="100">
+  <div style="margin-top:15px">
+   <button id="start">DEAL 🃏</button>
+   <button id="hit" disabled>HIT</button>
+   <button id="stand" disabled>STAND</button>
+   <button id="double" disabled>DOUBLE</button>
+  </div>
+  <div id="message">Velkommen! Velg innsats og trykk DEAL.</div>
+  <p class="small">Kun virtuelle chips. Ingen ekte penger.</p>
+ </section>
+</main>
+
+<script>
+const $=id=>document.getElementById(id);
+let balance=Number(localStorage.getItem("blomdalenBalance"));
+if(!Number.isFinite(balance)||balance<0) balance=10000;
+
+let player=[],dealer=[],bet=0,active=false,hidden=false;
+
+function save(){
+ localStorage.setItem("blomdalenBalance",String(balance));
+ $("balance").textContent=balance.toLocaleString("nb-NO");
+}
+function makeDeck(){
+ const suits=["♠","♥","♦","♣"];
+ const ranks=["A","2","3","4","5","6","7","8","9","10","J","Q","K"];
+ let deck=[];
+ for(const suit of suits)for(const rank of ranks)deck.push({suit,rank});
+ for(let i=deck.length-1;i>0;i--){
+  let j=Math.floor(Math.random()*(i+1));
+  [deck[i],deck[j]]=[deck[j],deck[i]];
+ }
+ return deck;
+}
+let deck=[];
+function draw(){return deck.pop()}
+function score(hand){
+ let total=0,aces=0;
+ for(const c of hand){
+  if(c.rank==="A"){total+=11;aces++}
+  else if(["J","Q","K"].includes(c.rank))total+=10;
+  else total+=Number(c.rank);
+ }
+ while(total>21&&aces){total-=10;aces--}
+ return total;
+}
+function render(){
+ $("playerCards").innerHTML="";
+ $("dealerCards").innerHTML="";
+ player.forEach(c=>addCard("playerCards",c));
+ dealer.forEach((c,i)=>{
+  if(hidden&&i===1){
+   const el=document.createElement("div");
+   el.className="card backcard";
+   el.textContent="✦";
+   $("dealerCards").append(el);
+  }else addCard("dealerCards",c);
+ });
+ $("playerScore").textContent="Poeng: "+score(player);
+ $("dealerScore").textContent=hidden?"Poeng: ?":"Poeng: "+score(dealer);
+}
+function addCard(id,c){
+ const el=document.createElement("div");
+ el.className="card "+(["♥","♦"].includes(c.suit)?"red":"");
+ el.innerHTML="<span>"+c.rank+c.suit+"</span><span style='font-size:32px'>"+c.suit+"</span>";
+ $(id).append(el);
+}
+function controls(on){
+ $("hit").disabled=!on;
+ $("stand").disabled=!on;
+ $("double").disabled=!on||player.length!==2||balance<bet;
+ $("start").disabled=on;
+}
+function say(t){$("message").textContent=t}
+function finish(){
+ active=false;hidden=false;
+ while(score(dealer)<17)dealer.push(draw());
+ render();
+ let p=score(player),d=score(dealer);
+ if(p>21){say("Du gikk over 21! Du tapte "+bet+" chips.")}
+ else if(d>21||p>d){
+  let payout=p===21&&player.length===2?bet*2.5:bet*2;
+  balance+=Math.floor(payout);
+  say("🎉 DU VANT! Du får "+Math.floor(payout)+" chips tilbake!");
+ }else if(p===d){
+  balance+=bet;
+  say("Uavgjort! Innsatsen din er tilbake.");
+ }else say("Dealeren vant. Prøv igjen!");
+ save();controls(false);
+}
+function start(){
+ if(active)return;
+ const amount=Number($("bet").value);
+ if(!Number.isInteger(amount)||amount<1||amount>balance){
+  say("Du har ikke nok chips, eller innsatsen er ugyldig.");return;
+ }
+ bet=amount;balance-=bet;
+ deck=makeDeck();player=[draw(),draw()];dealer=[draw(),draw()];
+ active=true;hidden=true;render();save();
+ controls(true);
+ say("Kortene er delt ut! Vil du ha et kort eller stå?");
+ if(score(player)===21)finish();
+}
+$("start").onclick=start;
+$("hit").onclick=()=>{
+ if(!active)return;
+ player.push(draw());render();
+ if(score(player)>=21)finish();
+ else controls(true);
+};
+$("stand").onclick=()=>{if(active)finish()};
+$("double").onclick=()=>{
+ if(!active||player.length!==2||balance<bet)return;
+ balance-=bet;bet*=2;save();
+ player.push(draw());render();
+ if(score(player)>21)finish();else finish();
+};
+save();
+</script>
+</body>
+</html>
+
